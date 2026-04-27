@@ -49,12 +49,30 @@ export function buildHeadlessProgram(): Command {
       console.log(table(['id', 'group', 'created', 'name'], rows));
     });
 
-  program.command('record <out>')
+  program.command('record [out]')
     .option('-d, --duration <sec>', '', '60')
+    .option('--device <i>', 'avfoundation device index', '0')
+    .option('--list-devices', 'list audio input devices and exit')
     .option('--json', 'output JSON instead of plain text')
-    .action(async (out: string, opts: { duration: string; json?: boolean }) => {
-      const r = await recordAudio({ output: path.isAbsolute(out) ? out : `samples/${out}`, durationSec: Number(opts.duration) });
-      if (isJson(opts)) {
+    .action(async (out: string | undefined, opts: { duration: string; device: string; listDevices?: boolean; json?: boolean }) => {
+      if (opts.listDevices) {
+        const { listDevices } = await import('../audio/devices.js');
+        const dl = await listDevices();
+        if (opts.json) { console.log(JSON.stringify(dl, null, 2)); return; }
+        if (dl.audio.length === 0) { console.log('(no audio devices)'); return; }
+        for (const d of dl.audio) console.log(`[${d.index}] ${d.name}`);
+        return;
+      }
+      if (!out) {
+        console.error('用法: voice-gen record <out> [--device <i>] [-d <sec>]  |  voice-gen record --list-devices');
+        process.exit(2);
+      }
+      const r = await recordAudio({
+        output: path.isAbsolute(out) ? out : `samples/${out}`,
+        durationSec: Number(opts.duration),
+        deviceIndex: Number(opts.device),
+      });
+      if (opts.json) {
         console.log(JSON.stringify({ path: r.path, bytes: r.bytes, duration: r.durationRequested }, null, 2));
       } else {
         console.log(`recorded ${r.path} (${r.bytes} bytes)`);
