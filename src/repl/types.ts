@@ -11,7 +11,8 @@ export type BlockSpec =
   | { kind: 'tasks'; rows: { task_id: string; status: string; voice?: string; output?: string }[] }
   | { kind: 'synth'; taskRef: string }
   | { kind: 'batch'; batchId: string }
-  | { kind: 'record'; recordRef: string };
+  | { kind: 'record'; recordRef: string }
+  | { kind: 'pending'; label?: string };
 
 import type { TaskBus } from '../app/providers/TaskProvider.js';
 import type { BatchBus } from '../app/providers/BatchProvider.js';

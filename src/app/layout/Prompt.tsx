@@ -11,6 +11,7 @@ import { ApiClient } from '../../api/client.js';
 import { TaskBus } from '../providers/TaskProvider.js';
 import { BatchBus } from '../providers/BatchProvider.js';
 import { pushBlock, updateBlockSpec, clearBlocks, scrollBy, scrollPage } from './Scrollback.js';
+import { COLORS } from '../theme.js';
 
 function commonPrefix(strs: string[]): string {
   if (strs.length === 0) return '';
@@ -64,7 +65,7 @@ export default function Prompt() {
 
   const onSubmit = async (line: string) => {
     if (!line.trim()) return;
-    const id = pushBlock(line, null);
+    const id = pushBlock(line, { kind: 'pending', label: line.trim().slice(0, 60) });
     if (line.trim() === '/clear') { clearBlocks(); setVal(''); inputRef.current?.focus(); return; }
     const api = new ApiClient({ apiKey: cfg.apiKey || '', baseUrl: cfg.baseUrl || 'https://api.minimaxi.com' });
     const spec = await dispatch(
@@ -77,7 +78,8 @@ export default function Prompt() {
   };
 
   return (
-    <box paddingLeft={1} paddingRight={1} flexShrink={0}>
+    <box paddingLeft={1} paddingRight={1} flexShrink={0} flexDirection="row">
+      <text fg={COLORS.cmd}>{'> '}</text>
       <input
         ref={inputRef as never}
         value={val}
@@ -85,6 +87,7 @@ export default function Prompt() {
         onSubmit={onSubmit as never}
         placeholder="/help"
         focused
+        flexGrow={1}
       />
     </box>
   );

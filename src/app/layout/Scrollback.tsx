@@ -8,6 +8,7 @@ import TasksTable from '../blocks/TasksTable.js';
 import SynthCard from '../blocks/SynthCard.js';
 import BatchCard from '../blocks/BatchCard.js';
 import RecordCard from '../blocks/RecordCard.js';
+import PendingBlock from '../blocks/PendingBlock.js';
 import { BlockSpec } from '../../repl/types.js';
 
 export interface BlockEntry { id: number; line: string; spec: BlockSpec | null }
@@ -52,6 +53,7 @@ function renderSpec(s: BlockSpec | null) {
     case 'synth': return <SynthCard taskRef={s.taskRef} />;
     case 'batch': return <BatchCard batchId={s.batchId} />;
     case 'record': return <RecordCard recordRef={s.recordRef} />;
+    case 'pending': return <PendingBlock label={s.label} />;
   }
 }
 
