@@ -45,13 +45,15 @@ voice-gen tasks --status success --json
 ## 准备
 
 ```bash
-brew install ffmpeg bun
+brew install bun
 bun install
 bun run package      # 产出 dist/voice-gen 单二进制（约 70 MB）
 ./dist/voice-gen auth set --api-key sk-...
 ```
 
 也可以不打 binary，直接用 `bun src/index.tsx` 跑（dev 模式）或 `bun run build && bun dist/index.js`（bundled JS，需要 bun 环境）。
+
+**ffmpeg 是可选的**，只有用 `voice-gen record …` / REPL `/record` 在终端里直接录麦克风时才需要 `brew install ffmpeg`。如果你用别的工具录好 wav 丢到 `samples/`，跳过这一步即可。
 
 ## 注意
 
