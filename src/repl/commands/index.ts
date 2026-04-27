@@ -22,6 +22,7 @@ import * as auth from './auth.js';
 import * as voices from './voices.js';
 import * as record from './record.js';
 import * as clone from './clone.js';
+import * as tasks from './tasks.js';
 
 register(help);
 register(quit);
@@ -33,6 +34,7 @@ register(auth);
 register(voices);
 register(record);
 register(clone);
+register(tasks);
 
 export function getCommand(name: string): CommandModule | undefined {
   return REGISTRY[name];
