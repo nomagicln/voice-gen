@@ -16,11 +16,19 @@ import * as help from './help.js';
 import * as quit from './quit.js';
 import * as clear from './clear.js';
 import * as history from './history.js';
+import * as use from './use.js';
+import * as show from './show.js';
+import * as auth from './auth.js';
+import * as voices from './voices.js';
 
 register(help);
 register(quit);
 register(clear);
 register(history);
+register(use);
+register(show);
+register(auth);
+register(voices);
 
 export function getCommand(name: string): CommandModule | undefined {
   return REGISTRY[name];
