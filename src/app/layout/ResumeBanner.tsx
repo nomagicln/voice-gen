@@ -12,7 +12,7 @@ export default function ResumeBanner() {
   }, []);
   if (tasks.length === 0 && batches.length === 0) return null;
   return (
-    <box border paddingLeft={1} paddingRight={1} flexDirection="column">
+    <box border paddingLeft={1} paddingRight={1} flexDirection="column" flexShrink={0}>
       {tasks.length > 0 ? (
         <text fg={COLORS.warn}>{`⚠ ${tasks.length} 个未完成任务: ${tasks.slice(0, 3).join(', ')} — /resume <id>`}</text>
       ) : null}

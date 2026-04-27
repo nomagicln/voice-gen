@@ -53,13 +53,13 @@ export default function Scrollback() {
     return () => { subs.delete(fn); };
   }, []);
   return (
-    <box flexDirection="column" flexGrow={1}>
+    <scrollbox flexGrow={1} stickyScroll stickyStart="bottom">
       {list.map((b) => (
         <box flexDirection="column" key={b.id}>
           <CommandEcho line={b.line} />
           {renderSpec(b.spec)}
         </box>
       ))}
-    </box>
+    </scrollbox>
   );
 }

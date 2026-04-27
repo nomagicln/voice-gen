@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useKeyboard } from '@opentui/react';
+import type { InputRenderable } from '@opentui/core';
 import { dispatch } from '../../repl/run.js';
 import { listCommands } from '../../repl/commands/index.js';
 import { useConfig } from '../providers/ConfigProvider.js';
@@ -30,8 +31,13 @@ export default function Prompt() {
   try { batchBus = useBatchBus(); } catch { batchBus = null; }
 
   const [val, setVal] = useState('');
+  const inputRef = useRef<InputRenderable | null>(null);
 
   useKeyboard((e) => {
+    if (e.name === 'escape') {
+      inputRef.current?.focus();
+      return;
+    }
     if (e.name !== 'tab') return;
     const m = val.match(/^\/([A-Za-z][A-Za-z0-9_-]*)?$/);
     if (!m) return;
@@ -55,7 +61,7 @@ export default function Prompt() {
   const onSubmit = async (line: string) => {
     if (!line.trim()) return;
     const id = pushBlock(line, null);
-    if (line.trim() === '/clear') { clearBlocks(); setVal(''); return; }
+    if (line.trim() === '/clear') { clearBlocks(); setVal(''); inputRef.current?.focus(); return; }
     const api = new ApiClient({ apiKey: cfg.apiKey || '', baseUrl: cfg.baseUrl || 'https://api.minimaxi.com' });
     const spec = await dispatch(
       { config: cfg, session, api, taskBus: taskBus as TaskBus, batchBus: batchBus as BatchBus },
@@ -63,11 +69,13 @@ export default function Prompt() {
     );
     updateBlockSpec(id, spec);
     setVal('');
+    inputRef.current?.focus();
   };
 
   return (
-    <box paddingLeft={1} paddingRight={1}>
+    <box paddingLeft={1} paddingRight={1} flexShrink={0}>
       <input
+        ref={inputRef as never}
         value={val}
         onInput={setVal as never}
         onSubmit={onSubmit as never}
