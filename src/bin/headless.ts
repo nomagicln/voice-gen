@@ -12,6 +12,7 @@ import { uploadFile } from '../api/files.js';
 import { cloneVoice } from '../api/voice.js';
 import { aggregateTasks, readTaskEvents } from '../store/tasks.js';
 import { table, kv } from './format.js';
+import { Reporter } from './progress.js';
 
 async function makeBuses(): Promise<{ api: ApiClient; tasks: TaskBus; batches: BatchBus }> {
   await migrateDotEnv(process.cwd());
@@ -67,11 +68,18 @@ export function buildHeadlessProgram(): Command {
         console.error('用法: voice-gen record <out> [--device <i>] [-d <sec>]  |  voice-gen record --list-devices');
         process.exit(2);
       }
+      const reporter = new Reporter(!!opts.json);
+      const total = Number(opts.duration);
+      reporter.log(`recording ${total}s -> ${out} (device ${opts.device})`);
       const r = await recordAudio({
         output: path.isAbsolute(out) ? out : `samples/${out}`,
-        durationSec: Number(opts.duration),
+        durationSec: total,
         deviceIndex: Number(opts.device),
+        onProgress: (sec) => {
+          reporter.tick(`  recording ${sec.toFixed(1)}/${total}s`);
+        },
       });
+      reporter.endTick();
       if (opts.json) {
         console.log(JSON.stringify({ path: r.path, bytes: r.bytes, duration: r.durationRequested }, null, 2));
       } else {
@@ -85,8 +93,13 @@ export function buildHeadlessProgram(): Command {
     .option('--json', 'output JSON instead of a summary')
     .action(async (sample: string, opts: { voice: string; preview?: string; json?: boolean }) => {
       const { api } = await makeBuses();
+      const reporter = new Reporter(!!opts.json);
+      reporter.log(`uploading ${sample}`);
       const file = await uploadFile(api, sample, 'voice_clone');
+      reporter.log(`uploaded file_id=${file.file_id} (${file.bytes} bytes)`);
+      reporter.log(`cloning voice_id=${opts.voice}${opts.preview ? ' (with preview)' : ''}`);
       const r = await cloneVoice(api, { fileId: file.file_id, voiceId: opts.voice, previewText: opts.preview });
+      reporter.log('clone done');
       if (isJson(opts)) {
         console.log(JSON.stringify(r, null, 2));
       } else {
@@ -122,8 +135,34 @@ export function buildHeadlessProgram(): Command {
         opts: opts as Record<string, string | boolean>,
       });
       const out = path.resolve(opts.output || `output/synth-${Date.now()}.mp3`);
+      const reporter = new Reporter(!!opts.json);
       const ref = tasks.startSynth({ payload, output: out });
-      const final = await tasks.waitForFinish(ref);
+      let last: { status?: string; pollCount?: number; task_id?: string } = {};
+      const unsub = tasks.subscribe(ref, (s) => {
+        if (s.status !== last.status || s.pollCount !== last.pollCount || s.task_id !== last.task_id) {
+          if (s.status === 'submitted' && last.status !== 'submitted') {
+            reporter.log(`submitted task_id=${s.task_id}`);
+          } else if (s.status === 'polling') {
+            reporter.tick(`  polling #${s.pollCount} task_id=${s.task_id}`);
+          } else if (s.status === 'success') {
+            reporter.endTick();
+            reporter.log('downloaded');
+          } else if (s.status === 'failed') {
+            reporter.endTick();
+            reporter.log(`failed: ${s.error || '?'}`);
+          } else if (s.status === 'creating') {
+            reporter.log(`creating synth voice=${s.voice_id ?? '-'}`);
+          }
+          last = { status: s.status, pollCount: s.pollCount, task_id: s.task_id };
+        }
+      });
+      let final;
+      try {
+        final = await tasks.waitForFinish(ref);
+      } finally {
+        unsub();
+        reporter.endTick();
+      }
       if (isJson(opts)) {
         console.log(JSON.stringify({ task_id: final.task_id, output: final.output, status: final.status }));
       } else {
@@ -150,6 +189,7 @@ export function buildHeadlessProgram(): Command {
     }) => {
       const { batches } = await makeBuses();
       const session = await loadSession();
+      const reporter = new Reporter(!!opts.json);
       const ref = batches.start({
         inputDir: path.resolve(opts.inputDir),
         outputDir: path.resolve(opts.outputDir),
@@ -159,7 +199,34 @@ export function buildHeadlessProgram(): Command {
         continueOnError: !!opts.continueOnError,
         pattern: opts.pattern,
       });
-      const final = await batches.waitForFinish(ref);
+      const seen = new Map<number, string>();
+      const unsub = batches.subscribe(ref, (s) => {
+        const total = s.items.length;
+        s.items.forEach((it, idx) => {
+          const prev = seen.get(idx);
+          if (prev === it.status) return;
+          seen.set(idx, it.status);
+          const base = path.basename(it.input);
+          if (it.status === 'submitted') {
+            reporter.log(`[${idx + 1}/${total}] submitted ${base}`);
+          } else if (it.status === 'processing') {
+            reporter.log(`[${idx + 1}/${total}] processing ${base} task_id=${it.task_id ?? '-'}`);
+          } else if (it.status === 'success') {
+            reporter.log(`[${idx + 1}/${total}] ok ${base} (${it.bytes ?? 0} bytes) -> ${it.output}`);
+          } else if (it.status === 'skipped') {
+            reporter.log(`[${idx + 1}/${total}] skip ${base} (exists)`);
+          } else if (it.status === 'failed') {
+            reporter.log(`[${idx + 1}/${total}] FAIL ${base}: ${it.error ?? '?'}`);
+          }
+        });
+      });
+      let final;
+      try {
+        final = await batches.waitForFinish(ref);
+      } finally {
+        unsub();
+        reporter.endTick();
+      }
       const fail = final.items.filter((i) => i.status === 'failed').length;
       const ok = final.items.filter((i) => i.status === 'success').length;
       const skipped = final.items.filter((i) => i.status === 'skipped').length;
