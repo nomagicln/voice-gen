@@ -100,7 +100,7 @@ export default function Prompt() {
   };
 
   return (
-    <box paddingLeft={1} paddingRight={1} flexShrink={0} flexDirection="row">
+    <box border={['top', 'bottom']} paddingLeft={1} paddingRight={1} flexShrink={0} flexDirection="row">
       <text fg={COLORS.cmd}>{'> '}</text>
       <input
         ref={inputRef as never}
