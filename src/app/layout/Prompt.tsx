@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useKeyboard } from '@opentui/react';
-import type { InputRenderable } from '@opentui/core';
+import { RenderableEvents, type InputRenderable } from '@opentui/core';
 import { dispatch } from '../../repl/run.js';
 import { listCommands } from '../../repl/commands/index.js';
 import { useConfig } from '../providers/ConfigProvider.js';
@@ -33,6 +33,18 @@ export default function Prompt() {
 
   const [val, setVal] = useState('');
   const inputRef = useRef<InputRenderable | null>(null);
+
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    const refocus = () => {
+      queueMicrotask(() => {
+        if (inputRef.current) inputRef.current.focus();
+      });
+    };
+    el.on(RenderableEvents.BLURRED, refocus);
+    return () => { el.off(RenderableEvents.BLURRED, refocus); };
+  }, []);
 
   useKeyboard((e) => {
     if (e.ctrl && e.name === 'l') {
