@@ -1,0 +1,9 @@
+node_modules/
+.env
+.env.local
+samples/*
+!samples/.gitkeep
+output/*
+!output/.gitkeep
+.voice-gen/
+.DS_Store
