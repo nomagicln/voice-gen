@@ -7,6 +7,7 @@ import ResumeBanner from './layout/ResumeBanner.js';
 import Scrollback from './layout/Scrollback.js';
 import Prompt from './layout/Prompt.js';
 import Hint from './layout/Hint.js';
+import ExitGuard from './layout/ExitGuard.js';
 
 export default function App() {
   return (
@@ -19,6 +20,7 @@ export default function App() {
               <ResumeBanner />
               <Scrollback />
               <Prompt />
+              <ExitGuard />
               <Hint />
             </box>
           </BatchProviderReact>
