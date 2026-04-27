@@ -55,6 +55,8 @@ bun run package      # 产出 dist/voice-gen 单二进制（约 70 MB）
 
 **ffmpeg 是可选的**，只有用 `voice-gen record …` / REPL `/record` 在终端里直接录麦克风时才需要 `brew install ffmpeg`。如果你用别的工具录好 wav 丢到 `samples/`，跳过这一步即可。
 
+> Release 包（GitHub Releases 下载的 tarball / zip）已经把对应平台的 ffmpeg 静态二进制放在 `voice-gen` 旁边——直接解压用即可，不用单独装。`voice-gen` 优先用同目录的 `ffmpeg`，再退回 `$PATH`。需要指定路径可设 `VOICE_GEN_FFMPEG=/path/to/ffmpeg`。
+
 ## 注意
 
 - 复刻音色 7 天未调用会被自动删除。

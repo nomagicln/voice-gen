@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { resolveFfmpeg } from './ffmpeg.js';
 
 export interface Device { index: number; name: string }
 export interface DeviceList { audio: Device[]; video: Device[] }
@@ -20,7 +21,7 @@ export function parseDeviceList(text: string): DeviceList {
 
 export async function listDevices(): Promise<DeviceList> {
   return new Promise((resolve) => {
-    const proc = spawn('ffmpeg', ['-hide_banner', '-f', 'avfoundation', '-list_devices', 'true', '-i', '']);
+    const proc = spawn(resolveFfmpeg(), ['-hide_banner', '-f', 'avfoundation', '-list_devices', 'true', '-i', '']);
     let buf = '';
     proc.stderr.on('data', (d) => { buf += d.toString(); });
     proc.on('close', () => resolve(parseDeviceList(buf)));
