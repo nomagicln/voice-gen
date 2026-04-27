@@ -20,6 +20,8 @@ import * as use from './use.js';
 import * as show from './show.js';
 import * as auth from './auth.js';
 import * as voices from './voices.js';
+import * as record from './record.js';
+import * as clone from './clone.js';
 
 register(help);
 register(quit);
@@ -29,6 +31,8 @@ register(use);
 register(show);
 register(auth);
 register(voices);
+register(record);
+register(clone);
 
 export function getCommand(name: string): CommandModule | undefined {
   return REGISTRY[name];
