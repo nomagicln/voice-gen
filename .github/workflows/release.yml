@@ -22,10 +22,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - target: darwin-x64
-            os: macos-13
-            archive: tar.gz
-            ext: ''
           - target: darwin-arm64
             os: macos-14
             archive: tar.gz
@@ -72,7 +68,7 @@ jobs:
           bun -e "const fs=require('fs');const p=require('ffmpeg-static');if(!p)throw new Error('ffmpeg-static did not resolve a binary for this platform');const d='dist/ffmpeg${{ matrix.ext }}';fs.copyFileSync(p,d);if(process.platform!=='win32')fs.chmodSync(d,0o755);console.log('bundled',p,'->',d);"
 
       - name: smoke test (--help)
-        if: matrix.target != 'linux-arm64' && matrix.target != 'windows-x64'
+        if: matrix.target != 'windows-x64'
         shell: bash
         run: |
           ./dist/voice-gen --help | head -20
