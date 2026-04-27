@@ -14,6 +14,7 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "jsx": "react-jsx",
+    "jsxImportSource": "@opentui/react",
     "declaration": false,
     "sourceMap": true
   },
