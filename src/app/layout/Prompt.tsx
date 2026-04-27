@@ -69,7 +69,7 @@ export default function Prompt() {
     <box paddingLeft={1} paddingRight={1}>
       <input
         value={val}
-        onChange={setVal as never}
+        onInput={setVal as never}
         onSubmit={onSubmit as never}
         placeholder="/help"
         focused
