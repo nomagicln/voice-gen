@@ -12,6 +12,7 @@ import { TaskBus } from '../providers/TaskProvider.js';
 import { BatchBus } from '../providers/BatchProvider.js';
 import { pushBlock, updateBlockSpec, clearBlocks, scrollBy, scrollPage } from './Scrollback.js';
 import { COLORS } from '../theme.js';
+import { readHistory } from '../../store/history.js';
 
 function commonPrefix(strs: string[]): string {
   if (strs.length === 0) return '';
@@ -33,6 +34,13 @@ export default function Prompt() {
 
   const [val, setVal] = useState('');
   const inputRef = useRef<InputRenderable | null>(null);
+  const historyRef = useRef<string[]>([]);
+  const cursorRef = useRef<number>(-1); // -1 = live draft; 0..N-1 = history index from end
+  const draftRef = useRef<string>('');
+
+  useEffect(() => {
+    readHistory().then((h) => { historyRef.current = h; });
+  }, []);
 
   useEffect(() => {
     const el = inputRef.current;
@@ -60,6 +68,21 @@ export default function Prompt() {
     if (e.shift && e.name === 'down') { scrollBy(1); return; }
     if (e.shift && e.name === 'left') { scrollPage(-1); return; }
     if (e.shift && e.name === 'right') { scrollPage(1); return; }
+    if (!e.shift && !e.ctrl && !e.meta && e.name === 'up') {
+      const h = historyRef.current;
+      if (h.length === 0) return;
+      if (cursorRef.current === -1) draftRef.current = val;
+      cursorRef.current = Math.min(cursorRef.current + 1, h.length - 1);
+      setVal(h[h.length - 1 - cursorRef.current]);
+      return;
+    }
+    if (!e.shift && !e.ctrl && !e.meta && e.name === 'down') {
+      if (cursorRef.current <= -1) return;
+      cursorRef.current -= 1;
+      const h = historyRef.current;
+      setVal(cursorRef.current === -1 ? draftRef.current : h[h.length - 1 - cursorRef.current]);
+      return;
+    }
     if (e.name !== 'tab') return;
     const m = val.match(/^\/([A-Za-z][A-Za-z0-9_-]*)?$/);
     if (!m) return;
@@ -80,15 +103,34 @@ export default function Prompt() {
     }
   });
 
+  const onChange = (next: string) => {
+    // Programmatic setVal (history navigation, tab-complete) re-emits INPUT;
+    // ignore it when the new value matches the cursor's expected entry.
+    const cur = cursorRef.current;
+    if (cur !== -1) {
+      const expected = historyRef.current[historyRef.current.length - 1 - cur];
+      if (next === expected) { setVal(next); return; }
+      cursorRef.current = -1;
+    }
+    setVal(next);
+  };
+
   const onSubmit = async (line: string) => {
+    cursorRef.current = -1;
+    draftRef.current = '';
     if (!line.trim()) {
       pushBlock('', null);
       setVal('');
       inputRef.current?.focus();
       return;
     }
-    const id = pushBlock(line, { kind: 'pending', label: line.trim().slice(0, 60) });
-    if (line.trim() === '/clear') { clearBlocks(); setVal(''); inputRef.current?.focus(); return; }
+    const trimmed = line.trim();
+    const h = historyRef.current;
+    if (h.length === 0 || h[h.length - 1] !== trimmed) {
+      historyRef.current = [...h, trimmed];
+    }
+    const id = pushBlock(line, { kind: 'pending', label: trimmed.slice(0, 60) });
+    if (trimmed === '/clear') { clearBlocks(); setVal(''); inputRef.current?.focus(); return; }
     const api = new ApiClient({ apiKey: cfg.apiKey || '', baseUrl: cfg.baseUrl || 'https://api.minimaxi.com' });
     const spec = await dispatch(
       { config: cfg, session, api, taskBus: taskBus as TaskBus, batchBus: batchBus as BatchBus },
@@ -105,7 +147,7 @@ export default function Prompt() {
       <input
         ref={inputRef as never}
         value={val}
-        onInput={setVal as never}
+        onInput={onChange as never}
         onSubmit={onSubmit as never}
         placeholder="/help"
         focused
