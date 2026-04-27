@@ -24,6 +24,7 @@ import * as record from './record.js';
 import * as clone from './clone.js';
 import * as tasks from './tasks.js';
 import * as synth from './synth.js';
+import * as resume from './resume.js';
 
 register(help);
 register(quit);
@@ -37,6 +38,7 @@ register(record);
 register(clone);
 register(tasks);
 register(synth);
+register(resume);
 
 export function getCommand(name: string): CommandModule | undefined {
   return REGISTRY[name];

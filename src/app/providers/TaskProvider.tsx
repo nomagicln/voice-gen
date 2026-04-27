@@ -90,6 +90,43 @@ export class TaskBus {
     return this.getState(ref);
   }
 
+  attachExisting(taskId: string, output: string, voice_id?: string): TaskRef {
+    const ref = `resume-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const initial: TaskState = {
+      ref, status: 'polling', task_id: taskId, voice_id, output,
+      pollCount: 0, startedAt: Date.now(),
+    };
+    this.states.set(ref, initial);
+    const p = (async () => {
+      const start = Date.now();
+      while (true) {
+        if (Date.now() - start > this.timeoutMs) throw new Error(`任务 ${taskId} 等待超时`);
+        const r = await queryT2ATask(this.client, taskId);
+        this.update(ref, { status: 'polling', pollCount: this.getState(ref).pollCount + 1 });
+        await appendTaskEvent({ event: 'query', task_id: taskId, status: r.status, file_id: r.file_id });
+        const s = String(r.status || '').toLowerCase();
+        if (s === 'success') {
+          const dl = await downloadFileContent(this.client, r.file_id || '', output);
+          await appendTaskEvent({
+            event: 'download', task_id: taskId, file_id: r.file_id,
+            output: dl.path, bytes: dl.bytes, status: 'downloaded',
+          });
+          this.update(ref, { status: 'success', endedAt: Date.now(), file_id: r.file_id });
+          return this.getState(ref);
+        }
+        if (s === 'failed' || s === 'expired') {
+          throw new Error(`任务 ${taskId} ${r.status}`);
+        }
+        await new Promise((res) => setTimeout(res, this.intervalMs));
+      }
+    })().catch((e) => {
+      this.update(ref, { status: 'failed', error: e.message, endedAt: Date.now() });
+      throw e;
+    });
+    this.finishWaiters.set(ref, p);
+    return ref;
+  }
+
   waitForFinish(ref: TaskRef): Promise<TaskState> {
     const p = this.finishWaiters.get(ref);
     if (!p) throw new Error(`no waiter for ${ref}`);
