@@ -11,6 +11,7 @@ import { record as recordAudio } from '../audio/record.js';
 import { uploadFile } from '../api/files.js';
 import { cloneVoice } from '../api/voice.js';
 import { aggregateTasks, readTaskEvents } from '../store/tasks.js';
+import { table, kv } from './format.js';
 
 async function makeBuses(): Promise<{ api: ApiClient; tasks: TaskBus; batches: BatchBus }> {
   await migrateDotEnv(process.cwd());
@@ -23,30 +24,60 @@ async function makeBuses(): Promise<{ api: ApiClient; tasks: TaskBus; batches: B
   return { api, tasks: new TaskBus(api), batches: new BatchBus(api) };
 }
 
+function isJson(opts: Record<string, unknown>): boolean {
+  return Boolean(opts.json);
+}
+
 export function buildHeadlessProgram(): Command {
   const program = new Command('voice-gen');
 
-  program.command('voices').action(async () => {
-    const { api } = await makeBuses();
-    const r = await listVoices(api, 'all');
-    console.log(JSON.stringify(r, null, 2));
-  });
+  program.command('voices')
+    .option('--json', 'output JSON instead of a table')
+    .action(async (opts: { json?: boolean }) => {
+      const { api } = await makeBuses();
+      const r = await listVoices(api, 'all');
+      if (isJson(opts)) {
+        console.log(JSON.stringify(r, null, 2));
+        return;
+      }
+      const rows: Array<[string, string, string, string]> = [];
+      for (const group of ['system_voice', 'voice_cloning', 'voice_generation'] as const) {
+        for (const v of r[group] || []) {
+          rows.push([v.voice_id, group, v.created_time || '-', v.voice_name || '']);
+        }
+      }
+      console.log(table(['id', 'group', 'created', 'name'], rows));
+    });
 
   program.command('record <out>')
     .option('-d, --duration <sec>', '', '60')
-    .action(async (out: string, opts: { duration: string }) => {
+    .option('--json', 'output JSON instead of plain text')
+    .action(async (out: string, opts: { duration: string; json?: boolean }) => {
       const r = await recordAudio({ output: path.isAbsolute(out) ? out : `samples/${out}`, durationSec: Number(opts.duration) });
-      console.log(`recorded ${r.path} (${r.bytes} bytes)`);
+      if (isJson(opts)) {
+        console.log(JSON.stringify({ path: r.path, bytes: r.bytes, duration: r.durationRequested }, null, 2));
+      } else {
+        console.log(`recorded ${r.path} (${r.bytes} bytes)`);
+      }
     });
 
   program.command('clone <sample>')
     .requiredOption('--voice <id>')
     .option('--preview <text>')
-    .action(async (sample: string, opts: { voice: string; preview?: string }) => {
+    .option('--json', 'output JSON instead of a summary')
+    .action(async (sample: string, opts: { voice: string; preview?: string; json?: boolean }) => {
       const { api } = await makeBuses();
       const file = await uploadFile(api, sample, 'voice_clone');
       const r = await cloneVoice(api, { fileId: file.file_id, voiceId: opts.voice, previewText: opts.preview });
-      console.log(JSON.stringify(r, null, 2));
+      if (isJson(opts)) {
+        console.log(JSON.stringify(r, null, 2));
+      } else {
+        console.log(kv([
+          ['file_id', String(file.file_id)],
+          ['voice_id', opts.voice],
+          ['demo', r.demo_audio || '-'],
+        ]));
+      }
     });
 
   program.command('synth <text>')
@@ -63,7 +94,8 @@ export function buildHeadlessProgram(): Command {
     .option('--model <name>')
     .option('--language-boost <name>')
     .option('-f, --text-file <path>')
-    .action(async (text: string, opts: Record<string, string | undefined>) => {
+    .option('--json', 'output JSON instead of a summary')
+    .action(async (text: string, opts: Record<string, string | undefined> & { json?: boolean }) => {
       const { api: _api, tasks } = await makeBuses();
       const session = await loadSession();
       const payload = buildT2APayload({
@@ -74,7 +106,15 @@ export function buildHeadlessProgram(): Command {
       const out = path.resolve(opts.output || `output/synth-${Date.now()}.mp3`);
       const ref = tasks.startSynth({ payload, output: out });
       const final = await tasks.waitForFinish(ref);
-      console.log(JSON.stringify({ task_id: final.task_id, output: final.output, status: final.status }));
+      if (isJson(opts)) {
+        console.log(JSON.stringify({ task_id: final.task_id, output: final.output, status: final.status }));
+      } else {
+        console.log(kv([
+          ['task_id', final.task_id || '-'],
+          ['status', final.status],
+          ['output', final.output],
+        ]));
+      }
     });
 
   program.command('batch')
@@ -85,9 +125,10 @@ export function buildHeadlessProgram(): Command {
     .option('--overwrite')
     .option('--continue-on-error')
     .option('--pattern <glob>', '', '*.json')
+    .option('--json', 'output JSON instead of a summary')
     .action(async (opts: {
       inputDir: string; outputDir: string; voice?: string; concurrency: string;
-      overwrite?: boolean; continueOnError?: boolean; pattern: string;
+      overwrite?: boolean; continueOnError?: boolean; pattern: string; json?: boolean;
     }) => {
       const { batches } = await makeBuses();
       const session = await loadSession();
@@ -103,18 +144,43 @@ export function buildHeadlessProgram(): Command {
       const final = await batches.waitForFinish(ref);
       const fail = final.items.filter((i) => i.status === 'failed').length;
       const ok = final.items.filter((i) => i.status === 'success').length;
-      console.log(`batch ${final.id}: ok=${ok} failed=${fail} total=${final.items.length}`);
+      const skipped = final.items.filter((i) => i.status === 'skipped').length;
+      if (isJson(opts)) {
+        console.log(JSON.stringify({ id: final.id, ok, failed: fail, skipped, total: final.items.length, items: final.items }, null, 2));
+      } else {
+        console.log(kv([
+          ['batch', final.id],
+          ['ok', String(ok)],
+          ['skipped', String(skipped)],
+          ['failed', String(fail)],
+          ['total', String(final.items.length)],
+        ]));
+        console.log('');
+        console.log(table(
+          ['status', 'input', 'output', 'task_id'],
+          final.items.map((i) => [i.status, i.input, i.output, i.task_id || '-']),
+        ));
+      }
       if (fail > 0) process.exit(1);
     });
 
   program.command('tasks')
     .option('--status <s>')
     .option('--limit <n>', '', '50')
-    .action(async (opts: { status?: string; limit: string }) => {
+    .option('--json', 'output JSON instead of a table')
+    .action(async (opts: { status?: string; limit: string; json?: boolean }) => {
       const events = await readTaskEvents();
       let rows = aggregateTasks(events);
       if (opts.status) rows = rows.filter((r) => String(r.status || '').toLowerCase() === opts.status!.toLowerCase());
-      console.log(JSON.stringify(rows.slice(0, Number(opts.limit)), null, 2));
+      rows = rows.slice(0, Number(opts.limit));
+      if (isJson(opts)) {
+        console.log(JSON.stringify(rows, null, 2));
+      } else {
+        console.log(table(
+          ['task_id', 'status', 'voice', 'output'],
+          rows.map((r) => [r.task_id, String(r.status || '?'), r.voice_id || '-', r.output || '-']),
+        ));
+      }
     });
 
   program.command('use <key> <value>').action(async (key: string, value: string) => {
@@ -131,9 +197,23 @@ export function buildHeadlessProgram(): Command {
     console.log(`set ${key} = ${value}`);
   });
 
-  program.command('show').action(async () => {
-    console.log(JSON.stringify(await loadSession(), null, 2));
-  });
+  program.command('show')
+    .option('--json', 'output JSON instead of a key/value list')
+    .action(async (opts: { json?: boolean }) => {
+      const s = await loadSession();
+      if (isJson(opts)) {
+        console.log(JSON.stringify(s, null, 2));
+      } else {
+        console.log(kv([
+          ['voice', s.voice ?? '(未设置)'],
+          ['model', s.model ?? '(未设置)'],
+          ['speed', s.speed ?? '(未设置)'],
+          ['format', s.format ?? '(未设置)'],
+          ['emotion', s.emotion ?? '(未设置)'],
+          ['language', s.language ?? '(未设置)'],
+        ]));
+      }
+    });
 
   program.command('auth').command('set')
     .requiredOption('--api-key <k>')

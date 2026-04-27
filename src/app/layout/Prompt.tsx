@@ -39,6 +39,7 @@ export default function Prompt() {
         onChange={setVal as never}
         onSubmit={onSubmit as never}
         placeholder="/help"
+        focused
       />
     </box>
   );
