@@ -10,7 +10,7 @@ import { useBatchBus } from '../providers/BatchProviderReact.js';
 import { ApiClient } from '../../api/client.js';
 import { TaskBus } from '../providers/TaskProvider.js';
 import { BatchBus } from '../providers/BatchProvider.js';
-import { pushBlock, updateBlockSpec, clearBlocks } from './Scrollback.js';
+import { pushBlock, updateBlockSpec, clearBlocks, scrollBy, scrollPage } from './Scrollback.js';
 
 function commonPrefix(strs: string[]): string {
   if (strs.length === 0) return '';
@@ -38,6 +38,10 @@ export default function Prompt() {
       inputRef.current?.focus();
       return;
     }
+    if (e.name === 'pageup') { scrollPage(-1); return; }
+    if (e.name === 'pagedown') { scrollPage(1); return; }
+    if (e.shift && e.name === 'up') { scrollBy(-1); return; }
+    if (e.shift && e.name === 'down') { scrollBy(1); return; }
     if (e.name !== 'tab') return;
     const m = val.match(/^\/([A-Za-z][A-Za-z0-9_-]*)?$/);
     if (!m) return;

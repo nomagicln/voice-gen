@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { ScrollBoxRenderable } from '@opentui/core';
 import CommandEcho from '../blocks/CommandEcho.js';
 import TextBlock from '../blocks/TextBlock.js';
 import ErrorBlock from '../blocks/ErrorBlock.js';
@@ -14,6 +15,7 @@ export interface BlockEntry { id: number; line: string; spec: BlockSpec | null }
 const subs = new Set<(b: BlockEntry[]) => void>();
 let blocks: BlockEntry[] = [];
 let nextId = 1;
+let scrollboxRef: ScrollBoxRenderable | null = null;
 
 export function pushBlock(line: string, spec: BlockSpec | null = null): number {
   const id = nextId++;
@@ -32,6 +34,14 @@ export function clearBlocks(): void {
   subs.forEach((s) => s(blocks));
 }
 
+export function scrollBy(delta: number): void {
+  scrollboxRef?.scrollBy({ x: 0, y: delta });
+}
+
+export function scrollPage(direction: 1 | -1): void {
+  scrollboxRef?.scrollBy({ x: 0, y: direction }, 'viewport');
+}
+
 function renderSpec(s: BlockSpec | null) {
   if (!s) return null;
   switch (s.kind) {
@@ -47,13 +57,18 @@ function renderSpec(s: BlockSpec | null) {
 
 export default function Scrollback() {
   const [list, setList] = useState<BlockEntry[]>(blocks);
+  const localRef = useRef<ScrollBoxRenderable | null>(null);
   useEffect(() => {
     const fn = (b: BlockEntry[]) => setList(b);
     subs.add(fn);
     return () => { subs.delete(fn); };
   }, []);
+  useEffect(() => {
+    scrollboxRef = localRef.current;
+    return () => { scrollboxRef = null; };
+  }, []);
   return (
-    <scrollbox flexGrow={1} stickyScroll stickyStart="bottom">
+    <scrollbox ref={localRef as never} flexGrow={1} stickyScroll stickyStart="bottom">
       {list.map((b) => (
         <box flexDirection="column" key={b.id}>
           <CommandEcho line={b.line} />
