@@ -20,12 +20,21 @@ voice-gen
 - 批量：`/batch --input-dir input --voice <id>`
 - `/help` 看全部命令
 
+输入 `/` 后按 **Tab** 自动补全命令名：唯一前缀直接补上，多候选会列出来。
+
 ### Headless（脚本 / CI）
 
 ```bash
 voice-gen synth "你好" --voice myvoice -o output/hello.mp3
 voice-gen batch --voice myvoice
 voice-gen tasks --status processing
+```
+
+默认用人类可读的 table / kv 输出。需要机器可解析时加 `--json`：
+
+```bash
+voice-gen voices --json | jq '.voice_cloning'
+voice-gen tasks --status success --json
 ```
 
 ## 数据位置
