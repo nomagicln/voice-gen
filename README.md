@@ -36,11 +36,13 @@ voice-gen tasks --status processing
 ## 准备
 
 ```bash
-brew install ffmpeg
-npm install
-npm run build
-voice-gen auth set --api-key sk-...
+brew install ffmpeg bun
+bun install
+bun run package      # 产出 dist/voice-gen 单二进制（约 70 MB）
+./dist/voice-gen auth set --api-key sk-...
 ```
+
+也可以不打 binary，直接用 `bun src/index.tsx` 跑（dev 模式）或 `bun run build && bun dist/index.js`（bundled JS，需要 bun 环境）。
 
 ## 注意
 
