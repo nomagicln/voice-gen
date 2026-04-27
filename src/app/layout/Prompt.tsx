@@ -38,10 +38,10 @@ export default function Prompt() {
       inputRef.current?.focus();
       return;
     }
-    if (e.name === 'pageup') { scrollPage(-1); return; }
-    if (e.name === 'pagedown') { scrollPage(1); return; }
     if (e.shift && e.name === 'up') { scrollBy(-1); return; }
     if (e.shift && e.name === 'down') { scrollBy(1); return; }
+    if (e.shift && e.name === 'left') { scrollPage(-1); return; }
+    if (e.shift && e.name === 'right') { scrollPage(1); return; }
     if (e.name !== 'tab') return;
     const m = val.match(/^\/([A-Za-z][A-Za-z0-9_-]*)?$/);
     if (!m) return;
