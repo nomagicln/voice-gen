@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { useKeyboard } from '@opentui/react';
 import { dispatch } from '../../repl/run.js';
+import { listCommands } from '../../repl/commands/index.js';
 import { useConfig } from '../providers/ConfigProvider.js';
 import { useSession } from '../providers/SessionProvider.js';
 import { useTaskBus } from '../providers/TaskProviderReact.js';
@@ -8,6 +10,16 @@ import { ApiClient } from '../../api/client.js';
 import { TaskBus } from '../providers/TaskProvider.js';
 import { BatchBus } from '../providers/BatchProvider.js';
 import { pushBlock, updateBlockSpec, clearBlocks } from './Scrollback.js';
+
+function commonPrefix(strs: string[]): string {
+  if (strs.length === 0) return '';
+  let p = strs[0];
+  for (let i = 1; i < strs.length; i++) {
+    while (!strs[i].startsWith(p)) p = p.slice(0, -1);
+    if (!p) return '';
+  }
+  return p;
+}
 
 export default function Prompt() {
   const cfg = useConfig();
@@ -18,6 +30,27 @@ export default function Prompt() {
   try { batchBus = useBatchBus(); } catch { batchBus = null; }
 
   const [val, setVal] = useState('');
+
+  useKeyboard((e) => {
+    if (e.name !== 'tab') return;
+    const m = val.match(/^\/([A-Za-z][A-Za-z0-9_-]*)?$/);
+    if (!m) return;
+    const prefix = m[1] ?? '';
+    const matches = listCommands()
+      .map((c) => c.name)
+      .filter((n) => n.startsWith(prefix));
+    if (matches.length === 0) return;
+    if (matches.length === 1) {
+      setVal(`/${matches[0]} `);
+      return;
+    }
+    const cp = commonPrefix(matches);
+    if (cp.length > prefix.length) {
+      setVal(`/${cp}`);
+    } else {
+      pushBlock(val, { kind: 'text', lines: [matches.map((n) => `/${n}`).join('  ')] });
+    }
+  });
 
   const onSubmit = async (line: string) => {
     if (!line.trim()) return;
