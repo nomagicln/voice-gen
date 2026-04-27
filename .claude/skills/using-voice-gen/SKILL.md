@@ -1,21 +1,21 @@
 ---
 name: using-voice-gen
-description: Use when the user wants to generate TTS audio (any language MiniMax supports — Chinese, English, Japanese, etc.) in this voice-gen repo — writing scripts/copy, running synth via the CLI, batch generating from input/, or configuring MiniMax credentials and voice IDs. Covers script authoring conventions, single vs batch synthesis commands, the input/ → output/ contract, and .env / synth.json setup.
+description: Use when the user wants to generate TTS audio (any language MiniMax supports — Chinese, English, Japanese, etc.) in this voice-gen repo — writing scripts/copy, running synth via the REPL (`/synth …`) or headless CLI (`voice-gen synth …`), batch generating from input/, or configuring MiniMax credentials and voice IDs. Covers script authoring conventions, single vs batch synthesis commands, the input/ → output/ contract, and `~/.config/voice-gen/` setup.
 ---
 
 # Using voice-gen
 
 ## What this is
 
-This repo's only business is audio synthesis: record a mic sample → clone the voice on MiniMax → synthesize new audio with that voice via the `synth` CLI.
+This repo's only business is audio synthesis: record a mic sample → clone the voice on MiniMax → synthesize new audio with that voice. The tool runs as either a REPL TUI (default) or a headless CLI when you pass arguments.
 
 ## Prerequisites (one-time)
 
-1. `brew install ffmpeg && npm install`
-2. `cp .env.example .env`, then fill `MINIMAX_API_KEY` (defaults: `MINIMAX_BASE_URL=https://api.minimaxi.com`)
+1. `brew install ffmpeg && npm install && npm run build`
+2. Set credentials. Either via the REPL once (`/auth set --api-key sk-...`) or headless (`voice-gen auth set --api-key sk-...`). Stored in `~/.config/voice-gen/config.json`.
 3. Have a cloned voice. If not yet:
-   - `node src/cli.js record --duration 60 --output samples/me.wav`
-   - `node src/cli.js clone --file samples/me.wav --voice-id myvoice001 --preview "试听"`
+   - REPL: `/record me.wav -d 60` then `/clone samples/me.wav --voice myvoice001 --preview "试听"`
+   - Headless: `voice-gen record me.wav -d 60` then `voice-gen clone samples/me.wav --voice myvoice001 --preview "试听"`
    - Reuse `myvoice001` (or whatever id you chose) in every synth call.
 
 Voice clones expire after **7 days** of inactivity — synth at least once after cloning.
@@ -28,7 +28,7 @@ Two shapes, pick by use case:
 
 ### Single clip → one JSON file (or pure CLI flags)
 
-`synth.example.json` is the canonical template. Copy it, edit `text` and `voice_setting.voice_id`:
+For single-clip synthesis you usually just pass flags inline (`/synth "..." --voice ...` or `voice-gen synth "..." --voice ...`). For repeatable clips, save a t2a request body as JSON and pass it via `--config`. Template:
 
 ```json
 {
@@ -40,7 +40,7 @@ Two shapes, pick by use case:
 }
 ```
 
-For long text, keep it in a `.txt` file and pass `--text-from-file path/to/script.txt` so JSON stays readable.
+For long text, keep it in a `.txt` file and pass `-f path/to/script.txt` so JSON stays readable.
 
 ### Many clips → one JSON file per clip in `input/`
 
@@ -50,7 +50,7 @@ For multi-clip jobs (chaptered narration, per-section audio, dialogue lines, etc
 - `input/02_overview.json`
 - `input/03_details.json`
 
-Each file is a full t2a request body. Common fields (`voice_id`, `model`, `audio_setting`) can be repeated, OR overridden globally with CLI flags on `synth batch` (see §2). The per-file `text` is the only thing that has to differ.
+Each file is a full t2a request body. Common fields (`voice_id`, `model`, `audio_setting`) can be repeated, OR overridden globally with CLI flags on `/batch` (REPL) or `voice-gen batch` (headless) — see §2. The per-file `text` is the only thing that has to differ.
 
 **Script-writing tips that matter for TTS quality:**
 - Use the script's natural punctuation — that's where MiniMax pauses. Chinese: `，。！？`; English: `, . ! ?`; Japanese: `、。！？`. Mixing half-width and full-width in one sentence often produces unnatural pauses.
@@ -102,24 +102,44 @@ TTS sounds robotic mostly because the script wasn't written for the ear. Levers 
 
 ## 2. Running synthesis
 
-All commands run from repo root. `node src/cli.js` (or `npm start --`) is the entry point.
+Two modes: REPL (`voice-gen` with no args, interactive) and headless (`voice-gen <subcmd> ...`, scriptable).
+
+### REPL mode (default)
+
+Run `voice-gen`. Inside the TUI:
 
 | Need | Command |
-|------|---------|
-| One clip end-to-end | `node src/cli.js synth run --config synth.example.json -o output/hello.mp3` |
-| One clip, no config file | `node src/cli.js synth run -i myvoice001 -t "你好" -o output/hello.mp3` |
-| Override a config field | append CLI flags after `--config` (CLI wins) |
-| Batch a directory | `node src/cli.js synth batch --voice-id myvoice001` |
-| Preview the batch plan | `... synth batch --voice-id myvoice001 --dry-run` |
-| Resume after partial failure | re-run the same `batch` command — existing outputs are skipped |
-| List past tasks | `node src/cli.js synth list` (or `--status success` / `--json`) |
+|---|---|
+| One clip end-to-end | `/synth "你好" --voice myvoice001 -o output/hello.mp3` |
+| One clip from a file | `/synth -f script.txt --voice myvoice001 -o output/hello.mp3` |
+| One clip from a JSON config | `/synth "ignored" --config path/to.json -o output/hello.mp3` (text in `--config` overrides positional) |
+| Override a config field | append flags after `--config` (CLI flag wins) |
+| Batch a directory | `/batch --input-dir input --voice myvoice001` |
+| Resume after partial failure | `/batch resume <batch-id>` (the id is printed when a batch starts and stays in `~/.config/voice-gen/batch/` until full success) |
+| Reattach to a server-side task | `/resume <task_id> -o output/foo.mp3` |
+| List past tasks | `/tasks --status success` |
+| Set defaults for the session | `/use voice myvoice001`, `/use model speech-2.8-hd`, `/use format mp3` |
 
-Step-by-step variants (`synth create` / `query` / `wait` / `download`) exist if you need to detach from a long task — see `node src/cli.js synth --help`. For everything else, prefer `run` or `batch`.
+`/help` lists every command. `/help <cmd>` shows a single command's summary.
+
+### Headless mode (scripts, CI)
+
+Same operations, one-shot:
+
+| Need | Command |
+|---|---|
+| One clip | `voice-gen synth "你好" --voice myvoice001 -o output/hello.mp3` |
+| Batch | `voice-gen batch --voice myvoice001 --input-dir input --output-dir output` |
+| List tasks | `voice-gen tasks --status processing --limit 20` |
+| Set defaults | `voice-gen use voice myvoice001` |
+| Show config / session | `voice-gen show` |
+
+`voice-gen --help` lists all subcommands; `voice-gen <cmd> --help` shows a command's flags.
 
 **Batch defaults worth knowing:**
 - Serial (`--concurrency 1`), fail-fast. Use `--continue-on-error` to keep going.
 - Existing output files are **skipped** unless `--overwrite`.
-- Polling: `--interval 2000` ms, `--timeout 600000` ms — bump timeout for very long clips.
+- Batch state is persisted to `~/.config/voice-gen/batch/<id>.json`. On full success it is deleted; on partial failure it remains and `voice-gen batch resume <id>` (or `/batch resume <id>`) re-attempts only the unfinished items.
 
 ## 3. Input / output locations (the contract)
 
@@ -127,40 +147,40 @@ Step-by-step variants (`synth create` / `query` / `wait` / `download`) exist if 
 
 | Path | Purpose | Tracked by git? |
 |------|---------|-----------------|
-| `samples/` | raw mic recordings (wav) used for cloning | no (gitignored area, manual) |
+| `samples/` | raw mic recordings (wav) used for cloning | no (gitignored) |
 | `input/` | batch synth configs (`*.json`, one per clip) | up to you; usually yes |
 | `output/` | generated audio (`.mp3` / `.flac` / `.pcm`) | usually no — large binaries |
-| `.voice-gen/tasks.jsonl` | append-only task log (task_id / file_id / status) | no (gitignored) |
-| `.env` | `MINIMAX_API_KEY`, base URL | **never commit** |
+| `~/.config/voice-gen/config.json` | api key + base URL | **never commit** (outside repo) |
+| `~/.config/voice-gen/session.json` | session defaults set via `/use` or `voice-gen use` | outside repo |
+| `~/.config/voice-gen/tasks.jsonl` | append-only task log | outside repo |
+| `~/.config/voice-gen/batch/*.json` | unfinished batch state, deleted on full success | outside repo |
+| `~/.config/voice-gen/history` | REPL command history | outside repo |
 
-Naming:
+Naming (unchanged):
 - Batch: `input/<name>.json` → `output/<name>.<format>`. The format comes from `audio_setting.format` (or `--format`), default `mp3`.
-- Single clip with `synth run`: pass `-o output/<name>.<ext>` explicitly. Without `-o` it falls back to `output/synth-<timestamp>.mp3`.
+- Single clip: pass `-o output/<name>.<ext>` explicitly. Without `-o` it falls back to `output/synth-<timestamp>.mp3`.
 
 ## 4. Configuration
 
 Three layers, later overrides earlier:
 
-1. **`.env`** — credentials only:
-   ```
-   MINIMAX_API_KEY=...           # required
-   MINIMAX_BASE_URL=https://api.minimaxi.com   # default; override only for region/proxy
-   ```
-2. **JSON config** (`--config path.json`) — full request body. Use this for anything you'd repeat across runs (model, voice, audio settings, default text).
-3. **CLI flags** — override single fields ad hoc. Mapping:
+1. **Stored credentials** at `~/.config/voice-gen/config.json` — set via `voice-gen auth set --api-key sk-...` (or REPL `/auth set --api-key sk-...`). If a legacy `.env` with `MINIMAX_API_KEY` exists in the working directory and no config has been saved yet, it is auto-migrated on next run.
+2. **JSON config** (`--config path.json`) — full t2a request body. Use this for anything you'd repeat across runs (model, voice, audio settings, default text).
+3. **CLI flags** — override single fields ad hoc. Mapping (REPL and headless use the same flag names):
 
    | CLI flag | JSON path |
    |---|---|
-   | `-i, --voice-id` | `voice_setting.voice_id` |
-   | `-t, --text` | `text` |
-   | `--text-from-file` | reads file, sets `text` |
+   | `--voice` | `voice_setting.voice_id` |
+   | positional `<text>` (REPL: `/synth "<text>"`; headless: `voice-gen synth "<text>"`) | `text` |
+   | `-f, --text-file` | reads file, sets `text` |
    | `--text-file-id` | `text_file_id` (MiniMax-uploaded long text) |
    | `--model` | `model` |
    | `--language-boost` | `language_boost` |
    | `--format` / `--rate` / `--bitrate` / `--channels` | `audio_setting.*` |
    | `--speed` / `--vol` / `--pitch` / `--emotion` | `voice_setting.*` |
+   | `-o, --output` | output path on disk (not in payload) |
 
-Run `node src/cli.js synth <subcmd> --help` for the authoritative flag list — it stays in sync with the code; this table can drift.
+Run `voice-gen synth --help` (or `/help synth` in the REPL) for the authoritative flag list — it stays in sync with the code; this table can drift.
 
 ## Common mistakes
 
@@ -168,27 +188,37 @@ Run `node src/cli.js synth <subcmd> --help` for the authoritative flag list — 
 - **Polishing pacing before the words are settled.** `<#x#>` markers, emotion choices and speed tuning all depend on final wording. Run review first, then polish.
 - **Picking the review panel without asking.** Propose roles, get user confirmation, then dispatch. Don't assume.
 - **Putting scripts in arbitrary folders.** Batch only scans `input/` (or `--input-dir`). Files outside it are invisible.
-- **Forgetting `voice_id`.** Either set it in every JSON, or pass `--voice-id` once on the `batch`/`run` command — the latter is less error-prone for multi-clip jobs.
+- **Forgetting `voice_id`.** Either set it in every JSON, or pass `--voice` once on the `batch`/`synth` command — the latter is less error-prone for multi-clip jobs. Or set it for the session via `/use voice <id>` (REPL) or `voice-gen use voice <id>`.
 - **Re-running batch and expecting overwrite.** It skips existing outputs by default; pass `--overwrite` if you actually changed the script.
 - **Leaving `2026` / `3.14` raw** when you wanted a specific reading. TTS will guess (and it'll guess differently per language). Spell it out in the script.
 - **Run-on prose with no `<#x#>` or paragraph breaks.** The model will read it run-on. Add pauses where a human would breathe.
-- **Committing `.env` or `output/`.** `.env` is sensitive; `output/` is large binaries.
+- **Committing `~/.config/voice-gen/`?** It's outside the repo, so this isn't a real risk — but don't paste the api key into a JSON or commit by accident from elsewhere. `output/` remains a large-binary risk; keep it gitignored.
 
 ## Quick recipes
 
-Multi-clip narration, 12 segments:
+Multi-clip narration, 12 segments (REPL):
+```
+voice-gen
+> /use voice myvoice001
+> /batch --input-dir input  # generate output/*.mp3
+```
+
+Multi-clip narration, 12 segments (headless / CI):
 ```bash
-# 1. Write input/01_*.json … input/12_*.json (each = full t2a body, just text differs)
-node src/cli.js synth batch --voice-id myvoice001 --dry-run   # sanity check
-node src/cli.js synth batch --voice-id myvoice001             # generate output/*.mp3
+voice-gen batch --voice myvoice001
 ```
 
 One-off clip with a tweak:
 ```bash
-node src/cli.js synth run --config synth.example.json -t "改一下这句" --emotion happy -o output/v2.mp3
+voice-gen synth "改一下这句" --config synth.example.json --voice myvoice001 --emotion happy -o output/v2.mp3
 ```
 
 Recover a task_id you lost:
 ```bash
-node src/cli.js synth list --status success
+voice-gen tasks --status success
+```
+
+If a batch failed mid-way, the batch id is in `~/.config/voice-gen/batch/`. Resume it:
+```bash
+voice-gen batch resume <batch-id>
 ```
