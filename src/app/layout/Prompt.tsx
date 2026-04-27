@@ -35,6 +35,11 @@ export default function Prompt() {
   const inputRef = useRef<InputRenderable | null>(null);
 
   useKeyboard((e) => {
+    if (e.ctrl && e.name === 'l') {
+      clearBlocks();
+      inputRef.current?.focus();
+      return;
+    }
     if (e.name === 'escape') {
       inputRef.current?.focus();
       return;
@@ -64,7 +69,12 @@ export default function Prompt() {
   });
 
   const onSubmit = async (line: string) => {
-    if (!line.trim()) return;
+    if (!line.trim()) {
+      pushBlock('', null);
+      setVal('');
+      inputRef.current?.focus();
+      return;
+    }
     const id = pushBlock(line, { kind: 'pending', label: line.trim().slice(0, 60) });
     if (line.trim() === '/clear') { clearBlocks(); setVal(''); inputRef.current?.focus(); return; }
     const api = new ApiClient({ apiKey: cfg.apiKey || '', baseUrl: cfg.baseUrl || 'https://api.minimaxi.com' });
