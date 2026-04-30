@@ -14,7 +14,11 @@ use crate::services::VoiceGen;
 use crate::store::tasks::{aggregate_tasks, read_task_events};
 
 #[derive(Debug, Parser)]
-#[command(name = "voice-gen", version, about = "CLI for MiniMax voice generation")]
+#[command(
+    name = "voice-gen",
+    version,
+    about = "CLI for MiniMax voice generation"
+)]
 pub struct Cli {
     #[command(subcommand)]
     command: Option<Command>,
@@ -171,23 +175,26 @@ pub async fn run() -> Result<i32> {
             text_file,
             json,
         } => {
-            run_synth(SynthRequest {
-                text,
-                text_file,
-                text_file_id: None,
-                voice,
-                output,
-                speed,
-                pitch,
-                vol,
-                emotion,
-                format,
-                rate,
-                bitrate,
-                channels,
-                model,
-                language_boost,
-            }, json)
+            run_synth(
+                SynthRequest {
+                    text,
+                    text_file,
+                    text_file_id: None,
+                    voice,
+                    output,
+                    speed,
+                    pitch,
+                    vol,
+                    emotion,
+                    format,
+                    rate,
+                    bitrate,
+                    channels,
+                    model,
+                    language_boost,
+                },
+                json,
+            )
             .await
         }
         Command::Batch {
@@ -256,8 +263,14 @@ async fn run_show(json: bool) -> Result<i32> {
         println!(
             "{}",
             output::kv(&[
-                ("voice", session.voice.as_deref().unwrap_or("(未设置)").to_string()),
-                ("model", session.model.as_deref().unwrap_or("(未设置)").to_string()),
+                (
+                    "voice",
+                    session.voice.as_deref().unwrap_or("(未设置)").to_string()
+                ),
+                (
+                    "model",
+                    session.model.as_deref().unwrap_or("(未设置)").to_string()
+                ),
                 (
                     "speed",
                     session
@@ -278,7 +291,11 @@ async fn run_show(json: bool) -> Result<i32> {
                 ),
                 (
                     "language",
-                    session.language.as_deref().unwrap_or("(未设置)").to_string(),
+                    session
+                        .language
+                        .as_deref()
+                        .unwrap_or("(未设置)")
+                        .to_string(),
                 ),
             ])
         );
@@ -303,7 +320,10 @@ async fn run_voices(json: bool) -> Result<i32> {
         for (group, entries) in [
             ("system_voice", voices.system_voice.unwrap_or_default()),
             ("voice_cloning", voices.voice_cloning.unwrap_or_default()),
-            ("voice_generation", voices.voice_generation.unwrap_or_default()),
+            (
+                "voice_generation",
+                voices.voice_generation.unwrap_or_default(),
+            ),
         ] {
             for voice in entries {
                 rows.push(vec![
@@ -314,7 +334,10 @@ async fn run_voices(json: bool) -> Result<i32> {
                 ]);
             }
         }
-        println!("{}", output::table(&["id", "group", "created", "name"], &rows));
+        println!(
+            "{}",
+            output::table(&["id", "group", "created", "name"], &rows)
+        );
     }
     Ok(0)
 }
@@ -345,7 +368,11 @@ async fn run_record(
             "用法: voice-gen record <out> [--device <i>] [-d <sec>]  |  voice-gen record --list-devices".to_string(),
         )
     })?;
-    let output = if out.is_absolute() { out } else { PathBuf::from("samples").join(out) };
+    let output = if out.is_absolute() {
+        out
+    } else {
+        PathBuf::from("samples").join(out)
+    };
     let result = crate::audio::record::record(
         RecordRequest {
             output,
@@ -359,7 +386,11 @@ async fn run_record(
     if json {
         println!("{}", serde_json::to_string_pretty(&result)?);
     } else {
-        println!("recorded {} ({} bytes)", result.path.display(), result.bytes);
+        println!(
+            "recorded {} ({} bytes)",
+            result.path.display(),
+            result.bytes
+        );
     }
     Ok(0)
 }
@@ -464,7 +495,10 @@ async fn run_tasks(status: Option<String>, limit: usize, json: bool) -> Result<i
                 ]
             })
             .collect::<Vec<_>>();
-        println!("{}", output::table(&["task_id", "status", "voice", "output"], &rows));
+        println!(
+            "{}",
+            output::table(&["task_id", "status", "voice", "output"], &rows)
+        );
     }
     Ok(0)
 }

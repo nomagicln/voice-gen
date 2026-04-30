@@ -64,8 +64,12 @@ async fn synth_text_creates_polls_downloads_emits_events_and_logs_tasks() {
     assert_eq!(result.task_id, "task-1");
     assert_eq!(result.output, output);
     assert_eq!(std::fs::read_to_string(&result.output).unwrap(), "audio");
-    assert!(events.iter().any(|event| matches!(event, VoiceGenEvent::SynthCreated { task_id, .. } if task_id == "task-1")));
-    assert!(events.iter().any(|event| matches!(event, VoiceGenEvent::SynthDownloaded { bytes: 5, .. })));
+    assert!(events.iter().any(
+        |event| matches!(event, VoiceGenEvent::SynthCreated { task_id, .. } if task_id == "task-1")
+    ));
+    assert!(events
+        .iter()
+        .any(|event| matches!(event, VoiceGenEvent::SynthDownloaded { bytes: 5, .. })));
 
     let rows = aggregate_tasks(read_task_events(&paths).await.unwrap());
     assert_eq!(rows[0].task_id, "task-1");

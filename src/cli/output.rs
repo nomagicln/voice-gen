@@ -1,5 +1,8 @@
 pub fn table(headers: &[&str], rows: &[Vec<String>]) -> String {
-    let mut widths = headers.iter().map(|header| header.len()).collect::<Vec<_>>();
+    let mut widths = headers
+        .iter()
+        .map(|header| header.len())
+        .collect::<Vec<_>>();
     for row in rows {
         for (idx, value) in row.iter().enumerate() {
             if idx < widths.len() {

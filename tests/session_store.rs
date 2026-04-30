@@ -15,9 +15,15 @@ async fn session_set_and_unset_round_trip() {
     let dir = tempdir().unwrap();
     let paths = ConfigPaths::from_root(dir.path().join("voice-gen"));
 
-    Session::set_key(&paths, SessionKey::Voice, "myvoice").await.unwrap();
-    Session::set_key(&paths, SessionKey::Speed, "1.1").await.unwrap();
-    Session::set_key(&paths, SessionKey::Format, "mp3").await.unwrap();
+    Session::set_key(&paths, SessionKey::Voice, "myvoice")
+        .await
+        .unwrap();
+    Session::set_key(&paths, SessionKey::Speed, "1.1")
+        .await
+        .unwrap();
+    Session::set_key(&paths, SessionKey::Format, "mp3")
+        .await
+        .unwrap();
 
     let session = Session::load(&paths).await.unwrap();
     assert_eq!(session.voice.as_deref(), Some("myvoice"));

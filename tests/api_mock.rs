@@ -132,7 +132,9 @@ async fn voices_upload_and_clone_use_expected_endpoints() {
     std::fs::write(&sample, "abc").unwrap();
 
     let list = list_voices(&client(&server), "all").await.unwrap();
-    let uploaded = upload_file(&client(&server), &sample, "voice_clone").await.unwrap();
+    let uploaded = upload_file(&client(&server), &sample, "voice_clone")
+        .await
+        .unwrap();
     let cloned = clone_voice(
         &client(&server),
         CloneVoiceArgs {
@@ -151,5 +153,8 @@ async fn voices_upload_and_clone_use_expected_endpoints() {
     upload.assert();
     clone.assert();
     assert_eq!(list.voice_cloning.unwrap()[0].voice_id, "v1");
-    assert_eq!(cloned.demo_audio.as_deref(), Some("https://example.test/demo.mp3"));
+    assert_eq!(
+        cloned.demo_audio.as_deref(),
+        Some("https://example.test/demo.mp3")
+    );
 }

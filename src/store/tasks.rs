@@ -100,23 +100,25 @@ pub fn aggregate_tasks(events: Vec<TaskEvent>) -> Vec<AggregatedTask> {
         let Some(task_id) = event.task_id.clone() else {
             continue;
         };
-        let row = by_id.entry(task_id.clone()).or_insert_with(|| AggregatedTask {
-            task_id,
-            first_ts: String::new(),
-            last_ts: String::new(),
-            event: event.event.clone(),
-            file_id: None,
-            voice_id: None,
-            model: None,
-            status: None,
-            text_preview: None,
-            output: None,
-            bytes: None,
-            source: None,
-            usage_characters: None,
-            error: None,
-            history: Vec::new(),
-        });
+        let row = by_id
+            .entry(task_id.clone())
+            .or_insert_with(|| AggregatedTask {
+                task_id,
+                first_ts: String::new(),
+                last_ts: String::new(),
+                event: event.event.clone(),
+                file_id: None,
+                voice_id: None,
+                model: None,
+                status: None,
+                text_preview: None,
+                output: None,
+                bytes: None,
+                source: None,
+                usage_characters: None,
+                error: None,
+                history: Vec::new(),
+            });
 
         if let Some(ts) = event.ts.as_ref().filter(|v| !v.is_empty()) {
             if row.first_ts.is_empty() {
@@ -157,7 +159,10 @@ pub async fn list_unfinished_recent(paths: &ConfigPaths) -> Result<Vec<Aggregate
         .into_iter()
         .filter(|row| {
             matches!(
-                row.status.as_deref().map(str::to_ascii_lowercase).as_deref(),
+                row.status
+                    .as_deref()
+                    .map(str::to_ascii_lowercase)
+                    .as_deref(),
                 Some("submitted" | "processing" | "polling")
             ) && parse_ts(&row.last_ts)
                 .or_else(|| parse_ts(&row.first_ts))

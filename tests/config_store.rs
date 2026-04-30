@@ -1,9 +1,7 @@
 use std::fs;
 
 use tempfile::tempdir;
-use voice_gen::config::{
-    config_dir_from_values, migrate_dotenv, AppConfig, ConfigPaths,
-};
+use voice_gen::config::{config_dir_from_values, migrate_dotenv, AppConfig, ConfigPaths};
 
 #[test]
 fn config_dir_uses_xdg_config_home() {
@@ -14,7 +12,10 @@ fn config_dir_uses_xdg_config_home() {
 #[test]
 fn config_dir_falls_back_to_home_config() {
     let path = config_dir_from_values(None, Some("/Users/example"));
-    assert_eq!(path, std::path::PathBuf::from("/Users/example/.config/voice-gen"));
+    assert_eq!(
+        path,
+        std::path::PathBuf::from("/Users/example/.config/voice-gen")
+    );
 }
 
 #[tokio::test]

@@ -12,9 +12,7 @@ use crate::models::{
     build_t2a_payload, BatchRequest, BatchResult, CloneVoiceRequest, ListVoicesResponse,
     RecordRequest, RecordResult, Result, SynthRequest, SynthResult, VoiceGenError, VoiceGenEvent,
 };
-use crate::store::batch::{
-    delete_batch, new_batch_id, save_batch, BatchItem, BatchState,
-};
+use crate::store::batch::{delete_batch, new_batch_id, save_batch, BatchItem, BatchState};
 use crate::store::tasks::{
     aggregate_tasks, append_task_event, read_task_events, AggregatedTask, TaskEvent,
 };
@@ -181,7 +179,11 @@ impl VoiceGen {
         })
     }
 
-    pub async fn batch_synth<F>(&self, request: BatchRequest, mut on_event: F) -> Result<BatchResult>
+    pub async fn batch_synth<F>(
+        &self,
+        request: BatchRequest,
+        mut on_event: F,
+    ) -> Result<BatchResult>
     where
         F: FnMut(VoiceGenEvent) + Send,
     {
@@ -270,9 +272,21 @@ impl VoiceGen {
         state.finished_at = Some(Utc::now().to_rfc3339());
         save_batch(&self.paths, &state).await?;
 
-        let ok = state.items.iter().filter(|item| item.status == "success").count();
-        let failed = state.items.iter().filter(|item| item.status == "failed").count();
-        let skipped = state.items.iter().filter(|item| item.status == "skipped").count();
+        let ok = state
+            .items
+            .iter()
+            .filter(|item| item.status == "success")
+            .count();
+        let failed = state
+            .items
+            .iter()
+            .filter(|item| item.status == "failed")
+            .count();
+        let skipped = state
+            .items
+            .iter()
+            .filter(|item| item.status == "skipped")
+            .count();
         if failed == 0 {
             delete_batch(&self.paths, &id).await?;
         }

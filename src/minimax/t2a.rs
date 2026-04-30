@@ -23,7 +23,9 @@ pub async fn create_t2a_task(
     payload: &T2APayload,
 ) -> Result<T2ACreateResponse> {
     if payload.model.is_empty() {
-        return Err(VoiceGenError::InvalidInput("payload.model 必填".to_string()));
+        return Err(VoiceGenError::InvalidInput(
+            "payload.model 必填".to_string(),
+        ));
     }
     if payload.voice_setting.voice_id.is_empty() {
         return Err(VoiceGenError::InvalidInput(

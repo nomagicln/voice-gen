@@ -95,9 +95,11 @@ impl Session {
             SessionKey::Voice => session.voice = Some(value.to_string()),
             SessionKey::Model => session.model = Some(value.to_string()),
             SessionKey::Speed => {
-                session.speed = Some(value.parse::<f64>().map_err(|_| {
-                    VoiceGenError::InvalidInput("speed 必须是数字".to_string())
-                })?)
+                session.speed = Some(
+                    value
+                        .parse::<f64>()
+                        .map_err(|_| VoiceGenError::InvalidInput("speed 必须是数字".to_string()))?,
+                )
             }
             SessionKey::Format => session.format = Some(value.parse()?),
             SessionKey::Emotion => session.emotion = Some(value.to_string()),

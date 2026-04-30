@@ -87,14 +87,21 @@ async fn list_unfinished_recent_filters_by_status_and_age() {
     .unwrap();
 
     let rows = list_unfinished_recent(&paths).await.unwrap();
-    assert_eq!(rows.iter().map(|row| row.task_id.as_str()).collect::<Vec<_>>(), ["recent"]);
+    assert_eq!(
+        rows.iter()
+            .map(|row| row.task_id.as_str())
+            .collect::<Vec<_>>(),
+        ["recent"]
+    );
 }
 
 #[tokio::test]
 async fn read_task_events_skips_malformed_lines() {
     let dir = tempdir().unwrap();
     let paths = ConfigPaths::from_root(dir.path().join("voice-gen"));
-    tokio::fs::create_dir_all(paths.tasks.parent().unwrap()).await.unwrap();
+    tokio::fs::create_dir_all(paths.tasks.parent().unwrap())
+        .await
+        .unwrap();
     tokio::fs::write(
         &paths.tasks,
         "{\"event\":\"create\",\"task_id\":\"ok\"}\nnot json\n",

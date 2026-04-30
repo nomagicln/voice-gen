@@ -88,7 +88,20 @@ async fn batch_synth_processes_json_files_and_skips_existing_outputs() {
     assert_eq!(result.ok, 1);
     assert_eq!(result.skipped, 1);
     assert_eq!(result.failed, 0);
-    assert_eq!(std::fs::read_to_string(output.join("01.mp3")).unwrap(), "audio");
-    assert_eq!(std::fs::read_to_string(output.join("02.mp3")).unwrap(), "existing");
-    assert!(events.iter().any(|event| matches!(event, VoiceGenEvent::BatchFinished { ok: 1, skipped: 1, .. })));
+    assert_eq!(
+        std::fs::read_to_string(output.join("01.mp3")).unwrap(),
+        "audio"
+    );
+    assert_eq!(
+        std::fs::read_to_string(output.join("02.mp3")).unwrap(),
+        "existing"
+    );
+    assert!(events.iter().any(|event| matches!(
+        event,
+        VoiceGenEvent::BatchFinished {
+            ok: 1,
+            skipped: 1,
+            ..
+        }
+    )));
 }

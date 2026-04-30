@@ -26,7 +26,10 @@ fn payload_uses_session_defaults_and_request_fields() {
     assert_eq!(payload.model, "speech-2.8-hd");
     assert_eq!(payload.voice_setting.speed, Some(1.1));
     assert_eq!(payload.voice_setting.emotion.as_deref(), Some("calm"));
-    assert_eq!(payload.audio_setting.unwrap().format.as_deref(), Some("mp3"));
+    assert_eq!(
+        payload.audio_setting.unwrap().format.as_deref(),
+        Some("mp3")
+    );
     assert_eq!(payload.language_boost.as_deref(), Some("Chinese"));
     assert_eq!(payload.text.as_deref(), Some("你好"));
 }
@@ -57,7 +60,10 @@ fn request_fields_override_session_defaults() {
     assert_eq!(payload.voice_setting.voice_id, "override");
     assert_eq!(payload.model, "speech-2.8-turbo");
     assert_eq!(payload.voice_setting.speed, Some(0.9));
-    assert_eq!(payload.audio_setting.unwrap().format.as_deref(), Some("flac"));
+    assert_eq!(
+        payload.audio_setting.unwrap().format.as_deref(),
+        Some("flac")
+    );
 }
 
 #[test]

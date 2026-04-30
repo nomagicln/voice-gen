@@ -67,7 +67,15 @@ pub fn parse_device_list(text: &str) -> DeviceList {
 
 pub async fn list_devices() -> Result<DeviceList> {
     let output = Command::new(resolve_ffmpeg())
-        .args(["-hide_banner", "-f", "avfoundation", "-list_devices", "true", "-i", ""])
+        .args([
+            "-hide_banner",
+            "-f",
+            "avfoundation",
+            "-list_devices",
+            "true",
+            "-i",
+            "",
+        ])
         .output()
         .await
         .map_err(|e| VoiceGenError::Ffmpeg(format!("无法运行 ffmpeg: {e}")))?;
