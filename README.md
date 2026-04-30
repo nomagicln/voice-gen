@@ -1,64 +1,107 @@
 # voice-gen
 
-录制麦克风样本 → 在 MiniMax 复刻音色 → 用该音色合成音频。
+Rust CLI and library for MiniMax voice workflows:
 
-## 用法
+1. record a microphone sample
+2. clone a voice
+3. synthesize audio with that voice
 
-两种模式：REPL（默认）和 headless（带子命令）。
+The project is CLI-only. There is no TUI or REPL runtime.
 
-### REPL
-
-```bash
-voice-gen
-```
-
-进入 TUI 后：
-
-- 第一次先 `/auth set --api-key sk-...`
-- `/voices` 列音色，`/use voice <id>` 设默认
-- `/synth "你好" -o output/hello.mp3`
-- 批量：`/batch --input-dir input --voice <id>`
-- `/help` 看全部命令
-
-输入 `/` 后按 **Tab** 自动补全命令名：唯一前缀直接补上，多候选会列出来。
-
-### Headless（脚本 / CI）
+## Build
 
 ```bash
-voice-gen synth "你好" --voice myvoice -o output/hello.mp3
-voice-gen batch --voice myvoice
-voice-gen tasks --status processing
+cargo build --release
+./target/release/voice-gen --help
 ```
 
-默认用人类可读的 table / kv 输出。需要机器可解析时加 `--json`：
+## CLI
 
 ```bash
-voice-gen voices --json | jq '.voice_cloning'
-voice-gen tasks --status success --json
+voice-gen auth set --api-key sk-...
+voice-gen use voice myvoice001
+voice-gen voices
+voice-gen synth "你好" --voice myvoice001 -o output/hello.mp3
+voice-gen batch --input-dir input --output-dir output --voice myvoice001
+voice-gen tasks --status downloaded
 ```
 
-## 数据位置
-
-- 配置 / 任务记录 / 批量状态：`~/.config/voice-gen/`
-- 仓库内：`samples/`（录音）、`input/`（批量配置 *.json）、`output/`（成品）
-
-## 准备
+Use `--json` on supported commands for machine-readable output:
 
 ```bash
-brew install bun
-bun install
-bun run package      # 产出 dist/voice-gen 单二进制（约 70 MB）
-./dist/voice-gen auth set --api-key sk-...
+voice-gen show --json
+voice-gen voices --json
+voice-gen tasks --json
 ```
 
-也可以不打 binary，直接用 `bun src/index.tsx` 跑（dev 模式）或 `bun run build && bun dist/index.js`（bundled JS，需要 bun 环境）。
+## Library Usage
 
-**ffmpeg 是可选的**，只有用 `voice-gen record …` / REPL `/record` 在终端里直接录麦克风时才需要 `brew install ffmpeg`。如果你用别的工具录好 wav 丢到 `samples/`，跳过这一步即可。
+Tauri backends can depend on this crate directly and call the high-level async API.
 
-> Release 包（GitHub Releases 下载的 tarball / zip）已经把对应平台的 ffmpeg 静态二进制放在 `voice-gen` 旁边——直接解压用即可，不用单独装。`voice-gen` 优先用同目录的 `ffmpeg`，再退回 `$PATH`。需要指定路径可设 `VOICE_GEN_FFMPEG=/path/to/ffmpeg`。
+```rust
+#[tauri::command]
+async fn synth(app: tauri::AppHandle, text: String, voice: String) -> Result<String, String> {
+    let vg = voice_gen::VoiceGen::from_default_store()
+        .await
+        .map_err(|e| e.to_string())?;
 
-## 注意
+    let result = vg
+        .synth_text(
+            voice_gen::SynthRequest {
+                text: Some(text),
+                voice: Some(voice),
+                output: Some("output/tauri.mp3".into()),
+                ..Default::default()
+            },
+            |event| {
+                let _ = app.emit("voice-gen://progress", event);
+            },
+        )
+        .await
+        .map_err(|e| e.to_string())?;
 
-- 复刻音色 7 天未调用会被自动删除。
-- 异步合成下载链接 9 小时内有效。
-- 样本要求：mp3 / m4a / wav，10 秒 – 5 分钟，≤ 20 MB。
+    Ok(result.output.display().to_string())
+}
+```
+
+Progress events are serializable and can be emitted directly from Tauri.
+
+## Data Locations
+
+Persistent app data lives outside the repository:
+
+- `~/.config/voice-gen/config.json`
+- `~/.config/voice-gen/session.json`
+- `~/.config/voice-gen/tasks.jsonl`
+- `~/.config/voice-gen/batch/*.json`
+
+Repository-local material:
+
+- `samples/` for microphone recordings
+- `input/` for batch JSON payloads
+- `output/` for generated audio
+
+If a legacy `.env` exists and no config has been saved yet, `MINIMAX_API_KEY` and `MINIMAX_BASE_URL` are copied into `config.json`.
+
+## Recording
+
+`voice-gen record` uses ffmpeg on macOS through `avfoundation`.
+
+```bash
+voice-gen record --list-devices
+voice-gen record me.wav --device 0 -d 60
+```
+
+ffmpeg resolution order:
+
+1. `VOICE_GEN_FFMPEG`
+2. `ffmpeg` next to the `voice-gen` executable
+3. `ffmpeg` from `$PATH`
+
+## Development
+
+```bash
+cargo fmt
+cargo test
+cargo build --release
+```
