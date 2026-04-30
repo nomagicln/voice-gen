@@ -1,4 +1,5 @@
 pub mod config;
+pub mod minimax;
 pub mod models;
 pub mod store;
 
