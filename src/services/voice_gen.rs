@@ -9,8 +9,8 @@ use crate::minimax::{
     query_t2a_task, upload_file, CloneVoiceArgs, CloneVoiceResponse, MiniMaxClient,
 };
 use crate::models::{
-    build_t2a_payload, BatchRequest, BatchResult, CloneVoiceRequest, ListVoicesResponse, Result,
-    SynthRequest, SynthResult, VoiceGenError, VoiceGenEvent,
+    build_t2a_payload, BatchRequest, BatchResult, CloneVoiceRequest, ListVoicesResponse,
+    RecordRequest, RecordResult, Result, SynthRequest, SynthResult, VoiceGenError, VoiceGenEvent,
 };
 use crate::store::batch::{
     delete_batch, new_batch_id, save_batch, BatchItem, BatchState,
@@ -393,6 +393,13 @@ impl VoiceGen {
 
     pub async fn tasks(&self) -> Result<Vec<AggregatedTask>> {
         Ok(aggregate_tasks(read_task_events(&self.paths).await?))
+    }
+
+    pub async fn record<F>(&self, request: RecordRequest, on_event: F) -> Result<RecordResult>
+    where
+        F: FnMut(VoiceGenEvent) + Send,
+    {
+        crate::audio::record::record(request, on_event).await
     }
 }
 
