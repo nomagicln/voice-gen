@@ -42,44 +42,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
+      - uses: dtolnay/rust-toolchain@stable
 
-      - name: install deps
-        run: bun install --frozen-lockfile
-
-      - name: typecheck
-        run: bun run typecheck
+      - name: format check
+        run: cargo fmt --check
 
       - name: test
-        run: bun run test
+        run: cargo test --locked
 
-      - name: compile binary
+      - name: build binary
         shell: bash
         run: |
           mkdir -p dist
-          bun build src/index.tsx --compile --minify --outfile dist/voice-gen${{ matrix.ext }}
-
-      - name: bundle ffmpeg
-        shell: bash
-        run: |
-          bun add ffmpeg-static@^5.2.0
-          bun -e "const fs=require('fs');const p=require('ffmpeg-static');if(!p)throw new Error('ffmpeg-static did not resolve a binary for this platform');const d='dist/ffmpeg${{ matrix.ext }}';fs.copyFileSync(p,d);if(process.platform!=='win32')fs.chmodSync(d,0o755);console.log('bundled',p,'->',d);"
+          cargo build --locked --release
+          cp "target/release/voice-gen${{ matrix.ext }}" "dist/voice-gen${{ matrix.ext }}"
 
       - name: smoke test (--help)
         if: matrix.target != 'windows-x64'
         shell: bash
         run: |
           ./dist/voice-gen --help | head -20
-          ./dist/ffmpeg -version | head -1
 
       - name: smoke test (windows --help)
         if: matrix.target == 'windows-x64'
         shell: pwsh
         run: |
           .\dist\voice-gen.exe --help | Select-Object -First 20
-          .\dist\ffmpeg.exe -version | Select-Object -First 1
 
       - name: stage release tree
         shell: bash
@@ -87,7 +75,6 @@ jobs:
           name="voice-gen-${{ matrix.target }}"
           mkdir -p "release/${name}"
           cp "dist/voice-gen${{ matrix.ext }}" "release/${name}/"
-          cp "dist/ffmpeg${{ matrix.ext }}" "release/${name}/"
           cp README.md "release/${name}/"
           cp .env.example "release/${name}/"
           ls -la "release/${name}"
@@ -136,5 +123,6 @@ jobs:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           files: assets/*
           generate_release_notes: true
+          overwrite_files: true
           draft: false
           prerelease: false
